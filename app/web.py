@@ -12,7 +12,6 @@ from . import db as db_module
 from .csv_utils import (CsvError, fraction_to_decimal, parse_csv,
                         validate_table_no)
 from .engine import UNITS, evaluate, convert_to_yuan
-
 bp = Blueprint("web", __name__)
 
 
@@ -128,6 +127,65 @@ def verify():
     except CsvError as exc:
         flash(f"提交失败，沿用原核实记录：{exc}", "error")
     return redirect(url_for("web.verify"))
+
+
+# ---------------------------------------------------------------- 科目归一化迁移
+@bp.route("/migrate", methods=["GET", "POST"])
+def migrate():
+    conn = db_module.get_db()
+    if request.method == "GET":
+        return render_template(
+            "migrate.html",
+            stats=db_module.migration_stats(conn),
+            storage=db_module.storage_stats(conn),
+            batches=db_module.migration_history(conn),
+            max_batch=db_module.MAX_MIGRATION_BATCH,
+        )
+
+    raw = (request.form.get("limit") or "").strip()
+    try:
+        limit = int(raw)
+    except ValueError:
+        flash("提交失败，沿用原有数据：单批行数必须是整数。", "error")
+        return redirect(url_for("web.migrate"))
+    if not 1 <= limit <= db_module.MAX_MIGRATION_BATCH:
+        flash(
+            f"提交失败，沿用原有数据：单批行数须在 1-{db_module.MAX_MIGRATION_BATCH} 之间。",
+            "error",
+        )
+        return redirect(url_for("web.migrate"))
+
+    try:
+        result = db_module.migrate_legacy_batch(conn, limit)
+    except Exception as exc:
+        conn.rollback()
+        flash(f"本批迁移失败，已回滚；仍按上次已提交的报表与核实记录供数：{exc}",
+              "error")
+        return redirect(url_for("web.migrate"))
+
+    if result.converted == 0:
+        flash("没有待迁移的旧金额行。", "ok")
+    else:
+        flash(
+            f"本批迁移完成：旧金额行 {result.converted} 条改用科目编号，"
+            f"新增科目全称 {result.subjects_added} 个，"
+            f"剩余待迁移 {result.remaining} 条。",
+            "ok",
+        )
+    return redirect(url_for("web.migrate"))
+
+
+@bp.route("/migrate/compact", methods=["POST"])
+def compact():
+    conn = db_module.get_db()
+    try:
+        db_module.compact_database(conn)
+    except Exception as exc:
+        conn.rollback()
+        flash(f"数据库整理失败，原有数据不变：{exc}", "error")
+        return redirect(url_for("web.migrate"))
+    flash("数据库整理完成，已回收迁移过程中留下的空闲页。", "ok")
+    return redirect(url_for("web.migrate"))
 
 
 # ---------------------------------------------------------------- 表详情

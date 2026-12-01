@@ -119,7 +119,9 @@ def test_replace_table_and_failure_keeps_old_data(client, app):
     with app.app_context():
         conn = sqlite3.connect(app.config["DB_PATH"])
         rows = conn.execute(
-            "SELECT month, subject FROM amount_rows WHERE table_no='T01'").fetchall()
+            "SELECT r.month, s.name FROM amount_rows r"
+            " JOIN subjects s ON s.id = r.subject_id"
+            " WHERE r.table_no='T01'").fetchall()
         assert rows == [("2026-03", "库存现金")]
         conn.close()
 

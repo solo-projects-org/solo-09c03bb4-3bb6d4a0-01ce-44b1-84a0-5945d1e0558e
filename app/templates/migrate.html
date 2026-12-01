@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h2>科目归一化迁移（试点分批）</h2>
+  <p class="muted">
+    每张报表、每个月份里的科目全称都会重复出现。迁移把全称统一存入
+    <code>subjects</code> 字典表，只保留一份；金额行改为保存科目编号
+    <code>subject_id</code>。旧库打开即可继续换报、核实和下载，旧行在迁移前
+    保留原文，因此新旧行同月同科目仍会一起参与校核。
+  </p>
+  <table>
+    <thead><tr><th>金额行总数</th><th>使用编号的行</th><th>待迁移旧行</th>
+      <th>科目全称数</th><th>单批上限</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">{{ stats.total_rows }}</td>
+        <td class="num">{{ stats.normalized_rows }}</td>
+        <td class="num">{{ stats.legacy_rows }}</td>
+        <td class="num">{{ stats.subjects }}</td>
+        <td class="num">{{ max_batch }}</td>
+      </tr>
+    </tbody>
+  </table>
+  {% if stats.legacy_rows %}
+  <p class="muted">迁移次数不限；每次提交只处理下面填写的一批（最多 {{ max_batch }} 行）。</p>
+  <form method="post" style="margin-top:16px;">
+    <label>本批迁移行数
+      <span>1-{{ max_batch }}；每批在一个事务内提交，失败整批回滚，重启后从剩余旧行继续。</span>
+      <input type="number" name="limit" min="1" max="{{ max_batch }}"
+             value="{{ max_batch if stats.legacy_rows > max_batch else stats.legacy_rows }}">
+    </label>
+    <button class="btn" type="submit">执行一批迁移</button>
+  </form>
+  {% else %}
+  <p><span class="badge b-ok">全部金额行均已使用科目编号</span>
+    旧行专用索引已随最后一批迁移删除。</p>
+  <form method="post" action="{{ url_for('web.compact') }}"
+        style="margin-top:12px;"
+        onsubmit="return confirm('整理会重写数据库文件，期间短暂无法写入，确定继续？');">
+    <button class="btn gray" type="submit">整理数据库文件（回收空闲页）</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>当前占用（字节）</h2>
+  <table>
+    <thead><tr><th>数据库文件</th><th>科目全称（字典表）</th>
+      <th>金额行相关索引</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">{{ storage.file_bytes }}（{{ (storage.file_bytes / 1024)|round(1) }} KiB）</td>
+        <td class="num">{{ storage.subject_bytes }}</td>
+        <td class="num">{{ storage.index_bytes }}</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="muted">
+    迁移把每行重复的科目全称换成整数编号。若全部迁完后文件仍偏大，可执行一次
+    “整理数据库文件”回收 UPDATE 留下的空闲页。
+  </p>
+</div>
+
+<div class="card">
+  <h2>迁移批次记录（最近 30 批）</h2>
+  {% if batches %}
+  <table>
+    <thead><tr><th>#</th><th>时间</th><th>请求行数</th><th>实际迁移</th>
+      <th>新增科目</th><th>剩余旧行</th><th>结果</th><th>说明</th></tr></thead>
+    <tbody>
+    {% for b in batches %}
+      <tr>
+        <td>{{ b.id }}</td><td>{{ b.created_at }}</td>
+        <td class="num">{{ b.requested }}</td>
+        <td class="num">{{ b.converted }}</td>
+        <td class="num">{{ b.subjects_added }}</td>
+        <td class="num">{{ b.remaining }}</td>
+        <td>{% if b.status == 'ok' %}<span class="badge b-ok">成功</span>
+            {% else %}<span class="badge b-bad">失败·已回滚</span>{% endif %}</td>
+        <td>{{ b.message or '' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">暂无迁移批次。</p>{% endif %}
+</div>
+{% endblock %}

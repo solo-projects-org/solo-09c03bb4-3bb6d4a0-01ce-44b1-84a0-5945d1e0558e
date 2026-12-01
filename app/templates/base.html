@@ -64,6 +64,7 @@
   <a href="{{ url_for('web.index') }}">判定总览</a>
   <a href="{{ url_for('web.upload') }}">上传 / 换报 CSV</a>
   <a href="{{ url_for('web.verify') }}">核实单位管理</a>
+  <a href="{{ url_for('web.migrate') }}">科目归一化迁移</a>
 </nav>
 <main>
   {% with messages = get_flashed_messages(with_categories=true) %}
