@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h2>上传 / 整张换报 CSV</h2>
+  <p class="muted">
+    同一表号再次上传即<strong>整张换报</strong>：先校验全部内容，通过后在一个事务内替换旧数据；
+    校验或写入失败则整体回滚，沿用原数据。CSV 须含表头
+    <code>会计月,科目,原金额</code>，会计月格式 <code>YYYY-MM</code>，同月同科目不可重复。
+  </p>
+  <form method="post" enctype="multipart/form-data">
+    <label>表号
+      <span>1-20 位字母、数字、下划线或连字符，如 T01</span>
+      <input name="table_no" list="table-list" required placeholder="T01">
+      <datalist id="table-list">
+        {% for t in tables %}<option value="{{ t }}">{% endfor %}
+      </datalist>
+    </label>
+    <label>CSV 文件（UTF-8 编码）
+      <input type="file" name="csv_file" accept=".csv,text/csv" required style="min-width:auto">
+    </label>
+    <button class="btn" type="submit">提交换报</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>试跑用样例文件（容器内置）</h2>
+  <p class="muted">容器内目录 <code>/app/samples</code> 或仓库 <code>samples/</code>：</p>
+  <ul>
+    <li><code>T01_balance_sheet.csv</code> — 资产负债表（单位疑似元）</li>
+    <li><code>T02_cash_flow.csv</code> — 现金流量月报（千元口径）</li>
+    <li><code>T03_10k_caliber.csv</code> — 万元口径表</li>
+    <li><code>T09_isolated.csv</code> — 无关联的独立表</li>
+    <li><code>bad/T01_bad_amount.csv</code> — 含零/非零冲突的坏数据，用于演示换报失败回滚</li>
+  </ul>
+  <p class="muted">建议试跑顺序：依次上传 T01→T02→T03 看表组如何唯一确定单位；
+  上传 T09 看独立表待核实，再到「核实单位管理」补录；最后用 bad/T01_bad_amount.csv
+  对 T01 换报，观察失败后总览仍沿用原数据。</p>
+</div>
+{% endblock %}

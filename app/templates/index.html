@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h2>表组判定总览（每次均按现行表数据与现行核实单位重新判定）</h2>
+  {% if not result.groups %}
+    <p class="muted">暂无数据，请先到「上传 / 换报 CSV」页上传。</p>
+  {% endif %}
+  {% for g in result.groups %}
+  <h3 style="margin:18px 0 8px;">表组 {{ g.group_no }}
+    {% if g.status == 'determined' %}
+      <span class="badge b-ok">单位唯一 · 可下载</span>
+    {% elif g.status == 'undetermined' %}
+      <span class="badge b-wait">多解 · 暂不供数</span>
+    {% else %}
+      <span class="badge b-bad">无解 · 整组停供</span>
+    {% endif %}
+  </h3>
+  <table>
+    <thead><tr>
+      <th>表号</th><th>记录数</th><th>状态</th><th>判定单位</th>
+      <th>人工核实单位</th><th>操作</th>
+    </tr></thead>
+    <tbody>
+    {% for t in g.tables %}
+      <tr>
+        <td><a href="{{ url_for('web.table_detail', table_no=t) }}">{{ t }}</a></td>
+        <td class="num">{{ table_counts.get(t, 0) }}</td>
+        <td>
+          {% if result.table_status[t] == 'determined' %}
+            <span class="badge b-ok">可下载</span>
+          {% elif result.table_status[t] == 'undetermined' %}
+            <span class="badge b-wait">待核实</span>
+          {% else %}
+            <span class="badge b-bad">无解停供</span>
+          {% endif %}
+        </td>
+        <td>{% if result.table_units.get(t) %}<span class="badge b-unit">{{ result.table_units[t] }}</span>{% else %}—{% endif %}</td>
+        <td>{% if verified.get(t) %}<span class="badge b-unit">{{ verified[t] }}</span>{% else %}—{% endif %}</td>
+        <td>
+          <a class="btn {% if result.table_status[t] != 'determined' %}gray disabled{% endif %}"
+             {% if result.table_status[t] == 'determined' %}
+             href="{{ url_for('web.download', table_no=t) }}"{% else %}aria-disabled="true" tabindex="-1"{% endif %}>下载元值 CSV</a>
+          <a class="btn gray" href="{{ url_for('web.table_detail', table_no=t) }}">查看依据</a>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="basis {% if g.status == 'conflict' %}bad{% elif g.status == 'undetermined' %}wait{% endif %}">
+    <strong>判定依据：</strong>
+    <ul>{% for line in g.basis %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% if g.feasible %}
+      <div class="muted">可行组合数：{{ g.feasible|length }}</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>最近上传 / 换报记录</h2>
+  {% if uploads %}
+  <table>
+    <thead><tr><th>时间</th><th>表号</th><th>行数</th><th>结果</th><th>说明</th></tr></thead>
+    <tbody>
+    {% for u in uploads %}
+      <tr>
+        <td>{{ u.created_at }}</td><td>{{ u.table_no }}</td>
+        <td class="num">{{ u.rows }}</td>
+        <td>{% if u.status == 'ok' %}<span class="badge b-ok">成功</span>{% else %}<span class="badge b-bad">失败</span>{% endif %}</td>
+        <td>{{ u.message }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">暂无上传记录。</p>{% endif %}
+</div>
+{% endblock %}

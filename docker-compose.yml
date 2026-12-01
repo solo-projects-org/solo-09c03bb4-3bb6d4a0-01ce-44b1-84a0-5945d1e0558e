@@ -1,0 +1,20 @@
+services:
+  web:
+    build: .
+    image: finance-unit-check:latest
+    container_name: finance-unit-check
+    ports:
+      - "8000:8000"
+    environment:
+      FIN_ENTERPRISE: "示范企业有限公司"
+      FIN_CALIBER: "企业会计准则"
+      FIN_DB_PATH: "/data/finance.db"
+      FIN_SEED: "1"
+      FIN_SECRET: "compose-demo-secret"
+    volumes:
+      - finance-data:/data
+      - ./samples:/app/samples:ro
+    restart: unless-stopped
+
+volumes:
+  finance-data:

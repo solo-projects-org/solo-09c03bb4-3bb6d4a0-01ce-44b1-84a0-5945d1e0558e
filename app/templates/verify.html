@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h2>核实单位管理（补录 / 更正 / 撤销）</h2>
+  <p class="muted">核实单位是对<strong>整张表</strong>统一单位的人工确认，仅允许 元 / 千元 / 万元；
+  更正即再次登记新值，撤销后该表回到无人工核实状态。每次变更后全量重新判定。</p>
+  <form method="post">
+    <label>表号
+      <select name="table_no" required>
+        <option value="">请选择已上传的表</option>
+        {% for t in tables %}
+        <option value="{{ t }}">{{ t }}
+          {% if verified.get(t) %}（现行核实：{{ verified[t] }}）{% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>操作
+      <select name="action" id="action-select" required>
+        <option value="set">补录 / 更正核实单位</option>
+        <option value="revoke">撤销核实单位</option>
+      </select>
+    </label>
+    <label>单位（仅补录 / 更正时生效）
+      <select name="unit">
+        {% for u in units %}<option value="{{ u }}">{{ u }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>备注（可选）
+      <input name="note" placeholder="如：已查阅纸质档案封面">
+    </label>
+    <button class="btn" type="submit">提交</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>现行核实单位</h2>
+  {% if verified %}
+  <table>
+    <thead><tr><th>表号</th><th>单位</th></tr></thead>
+    <tbody>
+    {% for t, u in verified.items() %}
+      <tr><td>{{ t }}</td><td><span class="badge b-unit">{{ u }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">暂无任何核实记录。</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>核实事件流（最近 30 条）</h2>
+  {% if history %}
+  <table>
+    <thead><tr><th>#</th><th>时间</th><th>表号</th><th>动作</th><th>单位</th><th>备注</th></tr></thead>
+    <tbody>
+    {% for h in history %}
+      <tr>
+        <td>{{ h.id }}</td><td>{{ h.created_at }}</td><td>{{ h.table_no }}</td>
+        <td>{% if h.action == 'set' %}登记/更正{% else %}撤销{% endif %}</td>
+        <td>{{ h.unit or '—' }}</td><td>{{ h.note or '' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">暂无事件。</p>{% endif %}
+</div>
+{% endblock %}

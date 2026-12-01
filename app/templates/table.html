@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}表 {{ table_no }} - 财务档案金额单位校核{% endblock %}
+{% block body %}
+<div class="card">
+  <h2>表 {{ table_no }} 详情（表组 {{ group.group_no }}）</h2>
+  <p>
+    状态：
+    {% if status == 'determined' %}
+      <span class="badge b-ok">单位唯一 · 可下载</span>
+      判定单位：<span class="badge b-unit">{{ unit }}</span>
+    {% elif status == 'undetermined' %}
+      <span class="badge b-wait">多解 · 暂不供数</span>
+    {% else %}
+      <span class="badge b-bad">无解 · 整组停供</span>
+    {% endif %}
+    ｜ 人工核实单位：{% if verified %}<span class="badge b-unit">{{ verified }}</span>{% else %}无{% endif %}
+  </p>
+  <p>
+    <a class="btn {% if status != 'determined' %}gray{% endif %}"
+       {% if status == 'determined' %}href="{{ url_for('web.download', table_no=table_no) }}"{% endif %}>
+      下载元值 CSV</a>
+    <a class="btn gray" href="{{ url_for('web.upload') }}">换报此表</a>
+    <a class="btn gray" href="{{ url_for('web.verify') }}">核实单位</a>
+  </p>
+  <div class="basis {% if status == 'conflict' %}bad{% elif status == 'undetermined' %}wait{% endif %}">
+    <strong>判定依据：</strong>
+    <ul>{% for line in basis %}<li>{{ line }}</li>{% endfor %}</ul>
+  </div>
+</div>
+
+<div class="card">
+  <h2>表组内的同月同科目关联</h2>
+  {% set rel = group.edges|rejectattr('both_zero')|list %}
+  {% if rel %}
+  <table>
+    <thead><tr><th>会计月</th><th>科目</th><th>表 A</th><th>原金额 A</th>
+      <th>表 B</th><th>原金额 B</th><th>单位比 A/B</th><th>情况</th></tr></thead>
+    <tbody>
+    {% for e in rel %}
+      <tr>
+        <td>{{ e.month }}</td><td>{{ e.subject }}</td>
+        <td>{{ e.table_a }}</td><td class="num">{{ fraction_to_decimal(e.amount_a) }}</td>
+        <td>{{ e.table_b }}</td><td class="num">{{ fraction_to_decimal(e.amount_b) }}</td>
+        <td class="num">{% if e.conflict %}—{% else %}{{ fraction_to_decimal(e.ratio) }}{% endif %}</td>
+        <td>{% if e.conflict %}<span class="badge b-bad">硬冲突</span>{% else %}<span class="badge b-ok">换算约束</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">该表组没有任何非零同月同科目关联（独立表或仅零值关联）。</p>{% endif %}
+  {% set zeros = group.edges|selectattr('both_zero')|list %}
+  {% if zeros %}
+  <p class="muted">另有 {{ zeros|length }} 条两边均为零的同月同科目记录，按规则不传递单位。</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>原始记录（{{ rows|length }} 行）</h2>
+  <table>
+    <thead><tr><th>会计月</th><th>科目</th><th>原金额（存档原文）</th><th>精确数值</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.month }}</td><td>{{ r.subject }}</td>
+        <td class="num">{{ r.amount }}</td>
+        <td class="num">{{ fraction_to_decimal(Fraction(r.amount_num)) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.pylibs/
+data/
+.pytest_cache/
+*.db
